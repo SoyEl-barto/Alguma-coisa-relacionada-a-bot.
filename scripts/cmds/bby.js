@@ -1,46 +1,104 @@
-const axios = require("axios");
+const fs = require('fs-extra');
+const path = require('path');
 
+// 🔥 ARQUIVO DE DADOS LOCAL
+const DATA_PATH = path.join(__dirname, 'cache', 'baby_data.json');
+
+// 🔥 GARANTE QUE O ARQUIVO EXISTE
+function ensureFile() {
+    fs.ensureDirSync(path.dirname(DATA_PATH));
+    if (!fs.existsSync(DATA_PATH)) {
+        fs.writeJSONSync(DATA_PATH, {});
+    }
+}
+
+// 🔥 CARREGA OS DADOS
+function loadData() {
+    ensureFile();
+    return fs.readJSONSync(DATA_PATH);
+}
+
+// 🔥 SALVA OS DADOS
+function saveData(data) {
+    ensureFile();
+    fs.writeJSONSync(DATA_PATH, data, { spaces: 2 });
+}
+
+// 🔥 ADICIONA UMA RESPOSTA
+function addResponse(trigger, response) {
+    const data = loadData();
+    const key = trigger.toLowerCase().trim();
+    if (!data[key]) data[key] = [];
+    data[key].push(response);
+    saveData(data);
+    return data[key].length;
+}
+
+// 🔥 REMOVE UMA RESPOSTA
+function removeResponse(trigger, index) {
+    const data = loadData();
+    const key = trigger.toLowerCase().trim();
+    if (!data[key] || !data[key][index]) return false;
+    data[key].splice(index, 1);
+    if (data[key].length === 0) delete data[key];
+    saveData(data);
+    return true;
+}
+
+// 🔥 BUSCA RESPOSTA ALEATÓRIA
+function getResponse(trigger) {
+    const data = loadData();
+    const key = trigger.toLowerCase().trim();
+    if (!data[key] || data[key].length === 0) return null;
+    return data[key][Math.floor(Math.random() * data[key].length)];
+}
+
+// 🔥 LISTA RESPOSTAS
+function listResponses(trigger) {
+    const data = loadData();
+    const key = trigger.toLowerCase().trim();
+    if (!data[key] || data[key].length === 0) return null;
+    return data[key].map((r, i) => `${i + 1}. ${r}`).join('\n');
+}
+
+// 🔥 LISTA TODOS OS TRIGGERS
+function listAllTriggers() {
+    const data = loadData();
+    return Object.keys(data).sort();
+}
+
+// 🔥 PALAVRAS DE ATIVAÇÃO
 const mahmud = [
     "baby",
     "bby",
-    "babu",
+    "Azael",
     "bbu",
     "jan",
     "bot",
-    "জান",
-    "জানু",
-    "বেবি",
-    "wifey",
+    "Shiro",
+    "Yoshiro",
+    "Sousa",
+    "Gerson",
     "hina",
     "hinata",
 ];
 
-const baseApiUrl = async () => {
-    const base = await axios.get("https://raw.githubusercontent.com/aura-mahmud/HINATA/main/baseApiUrl.json");
-    return base.data.mahmud;
-};
-
 module.exports.config = {
     name: "baby",
-    aliases: ["bby", "bbu", "jan", "janu", "wifey", "bot", "hinata", "hina"],
-    version: "7.0.8",
+    aliases: ["bby", "sousa", "jan", "snow", "wifey", "bot", "hinata", "hina"],
+    version: "2.0",
     author: "MahMUD",
     countDown: 0,
     role: 0,
-    description: "better than all sim simi and most fastest",
+    description: "better then all sim simi & most fastest",
     category: "chat",
     guide: {
-        en: "{pn} [anyMessage] OR\nteach [YourMessage] - [Reply1], [Reply2], [Reply3]... OR\nteach amar [YourMessage] - [Reply1], [Reply2], [Reply3]... OR\nremove [YourMessage] OR\nrm [YourMessage] - [indexNumber] OR\nmsg [YourMessage] OR\nresponse [YourResponse] OR\nlist [all / pageNumber] OR\nedit [YourMessage] - [NeWMessage]\nNote: better than all sim simi and most fastest"
+        en: "{pn} [anyMessage] OR\nteach [YourMessage] - [Reply1], [Reply2], [Reply3]... OR\nremove [YourMessage] - [indexNumber] OR\nrm [YourMessage] - [indexNumber] OR\nmsg [YourMessage] OR\nlist OR \nall OR\nedit [YourMessage] - [NeWMessage]\nNote: The most updated and fastest all-in-one Simi Chat"
     }
 };
 
 module.exports.onStart = async ({ api, event, args, usersData }) => {
-    const obfuscatedAuthor = String.fromCharCode(77, 97, 104, 77, 85, 68);
-    if (module.exports.config.author !== obfuscatedAuthor) {
-        return api.sendMessage("You are not authorized to change the author name.", event.threadID, event.messageID);
-    }
-    
-    const mahmud = args.join(" ").toLowerCase();
+    const msg = args.join(" ");
     const uid = event.senderID;
 
     try {
@@ -49,189 +107,138 @@ module.exports.onStart = async ({ api, event, args, usersData }) => {
             return api.sendMessage(ran[Math.floor(Math.random() * ran.length)], event.threadID, event.messageID);
         }
 
-        if (args[0] === "teach" && args[1] === "amar") {
-            const content = mahmud.replace(/^teach\s+amar\s+/i, "");
-            const [question, ...responsesArr] = content.split(" - ");
-            const responses = responsesArr.join(" - ");
-            if (!question || !responses) return api.sendMessage("❌ | teach amar [question] - [response1, response2,...]", event.threadID, event.messageID);
-            const response = await axios.post(`${await baseApiUrl()}/api/teach?question=${encodeURIComponent(question)}&responses=${encodeURIComponent(responses)}&senderID=${encodeURIComponent(uid)}&key=intro`);
-            const userName = (await usersData.getName(parseInt(uid))) || "Unknown";
-            return api.sendMessage(`✅ Intro reply added: "${responses}" to "${question}"`, event.threadID, event.messageID);
-        }
-
+        // 🔥 TEACH (ENSINAR)
         if (args[0] === "teach") {
-            const content = mahmud.replace(/^teach\s+/i, "");
-            const [question, ...responsesArr] = content.split(" - ");
+            const mahmudStr = msg.replace("teach ", "");
+            const [trigger, ...responsesArr] = mahmudStr.split(" - ");
             const responses = responsesArr.join(" - ");
-            if (!question || !responses) return api.sendMessage("❌ | teach [question] - [response1, response2,...]", event.threadID, event.messageID);
-            const response = await axios.post(`${await baseApiUrl()}/api/teach?question=${encodeURIComponent(question)}&responses=${encodeURIComponent(responses)}&senderID=${encodeURIComponent(uid)}`);
-            const userName = (await usersData.getName(parseInt(uid))) || "Unknown";
-            return api.sendMessage(`✅ Replies added: "${responses}" to "${question}"\n• 𝐓𝐞𝐚𝐜𝐡𝐞𝐫: ${userName}\n• 𝐓𝐨𝐭𝐚𝐥: ${response.data.count || 0}`, event.threadID, event.messageID);
+            if (!trigger || !responses) {
+                return api.sendMessage("❌ | teach [question] - [response1, response2,...]", event.threadID, event.messageID);
+            }
+            const count = addResponse(trigger, responses);
+            const userName = (await usersData.getName(uid)) || "Unknown User";
+            return api.sendMessage(
+                `✅ Replies added: "${responses}" to "${trigger}"\n• 𝐓𝐞𝐚𝐜𝐡𝐞𝐫: ${userName}\n• 𝐓𝐨𝐭𝐚𝐥: ${count}`,
+                event.threadID,
+                event.messageID
+            );
         }
 
+        // 🔥 REMOVE
         if (args[0] === "remove" || args[0] === "rm") {
-            const content = mahmud.replace(/^(remove|rm)\s+/i, "");
-            const [question, index] = content.split(" - ");
-            if (!question || !index || isNaN(index)) return api.sendMessage("❌ | remove [question] - [index]", event.threadID, event.messageID);
-            const response = await axios.delete(`${await baseApiUrl()}/api/teach/remove?question=${encodeURIComponent(question)}&index=${encodeURIComponent(index)}&senderID=${encodeURIComponent(uid)}`);
-            return api.sendMessage(response.data.message, event.threadID, event.messageID);
+            const mahmudStr = msg.replace(/remove |rm /, "");
+            const [trigger, index] = mahmudStr.split(" - ");
+            if (!trigger || !index || isNaN(index)) {
+                return api.sendMessage("❌ | remove [question] - [index]", event.threadID, event.messageID);
+            }
+            const success = removeResponse(trigger, parseInt(index) - 1);
+            if (success) {
+                return api.sendMessage(`✅ Removed response #${index} from "${trigger}"`, event.threadID, event.messageID);
+            } else {
+                return api.sendMessage(`❌ No response found at index ${index} for "${trigger}"`, event.threadID, event.messageID);
+            }
         }
 
+        // 🔥 LIST
         if (args[0] === "list") {
-            const isAll = args[1] === "all" || !isNaN(args[1]);
-            const endpoint = isAll ? "/list/all" : "/list";
-            const response = await axios.get(`${await baseApiUrl()}/api/teach${endpoint}`);             
-            if (!isAll) return api.sendMessage(response.data.message, event.threadID, event.messageID); let page = parseInt(!isNaN(args[1]) ? args[1] : args[2], 10) || 1;
-            const limit = 100; const rawData = response.data.data; const teachers = [];
-            for (const userID of Object.keys(rawData)) { let name = "Unknown";  try { name = (await usersData.getName(parseInt(userID, 10))) || "Unknown";  } catch (e) {
-            console.error(`getName failed for userID ${userID}:`, e.message); }
-            teachers.push({ name, value: rawData[userID] });
-         }
+            const trigger = msg.replace("list ", "").trim();
+            if (!trigger) {
+                return api.sendMessage("❌ | list [question]", event.threadID, event.messageID);
+            }
+            const list = listResponses(trigger);
+            if (list) {
+                return api.sendMessage(`📋 Responses for "${trigger}":\n\n${list}`, event.threadID, event.messageID);
+            } else {
+                return api.sendMessage(`❌ No responses found for "${trigger}"`, event.threadID, event.messageID);
+            }
+        }
 
-            teachers.sort((a, b) => b.value - a.value);
-            const totalPages = Math.ceil(teachers.length / limit) || 1;            
-            if (page < 1) page = 1; if (page > totalPages) page = totalPages; const start = (page - 1) * limit;
-            const paginatedData = teachers.slice(start, start + limit);
-            let message = "👑 List of Baby teachers:\n\n";
-            for (let i = 0; i < paginatedData.length; i++) { const t = paginatedData[i]; const num = String(start + i + 1).padEnd(3);
-            message += `${num}. ${t.name}: ${t.value}\n`; }            
-            message += `\n• Total page: [${page}/${totalPages}]`; message += `\n• Total Teacher: ${teachers.length}`; message += `\n• type !baby list all ${page < totalPages ? page + 1 : page} and see next page`;            
+        // 🔥 ALL (LISTAR TODOS OS TRIGGERS)
+        if (args[0] === "all") {
+            const triggers = listAllTriggers();
+            if (triggers.length === 0) {
+                return api.sendMessage("📭 No questions taught yet!", event.threadID, event.messageID);
+            }
+            let message = "📋 List of all taught questions:\n\n";
+            triggers.forEach((t, i) => {
+                const data = loadData();
+                const count = data[t]?.length || 0;
+                message += `${i + 1}. ${t} (${count} replies)\n`;
+            });
             return api.sendMessage(message, event.threadID, event.messageID);
         }
 
+        // 🔥 EDIT
         if (args[0] === "edit") {
-            const content = mahmud.replace(/^edit\s+/i, "");
-            const [oldResponse, ...newArr] = content.split(" - ");
+            const mahmudStr = msg.replace("edit ", "");
+            const [oldTrigger, ...newArr] = mahmudStr.split(" - ");
             const newResponse = newArr.join(" - ");
-            if (!oldResponse || !newResponse) return api.sendMessage("❌ | Format: edit [question] - [newResponse]", event.threadID, event.messageID);
-            const response = await axios.put(`${await baseApiUrl()}/api/teach/edit?oldResponse=${encodeURIComponent(oldResponse)}&newResponse=${encodeURIComponent(newResponse)}&senderID=${encodeURIComponent(uid)}`);
-            return api.sendMessage(response.data.message, event.threadID, event.messageID);
+            if (!oldTrigger || !newResponse) {
+                return api.sendMessage("❌ | Format: edit [question] - [newResponse]", event.threadID, event.messageID);
+            }
+            const data = loadData();
+            const key = oldTrigger.toLowerCase().trim();
+            if (!data[key] || data[key].length === 0) {
+                return api.sendMessage(`❌ No responses found for "${oldTrigger}"`, event.threadID, event.messageID);
+            }
+            data[key][0] = newResponse;
+            saveData(data);
+            return api.sendMessage(`✅ Edited "${oldTrigger}" to "${newResponse}"`, event.threadID, event.messageID);
         }
 
-        if (args[0] === "message" || args[0] === "msg") {
-            let searchMessage = args.slice(1).join(" ");
-            if (!searchMessage) return api.sendMessage("Please provide a message to search.", event.threadID, event.messageID); try {
-            const response = await axios.get(`${await baseApiUrl()}/api/teach/message?search=${encodeURIComponent(searchMessage)}&senderID=${encodeURIComponent(uid)}`);
-            return api.sendMessage(response.data.message || "No message found.", event.threadID, event.messageID);
-          } catch (error) {
-            const errorMessage = error.response?.data?.error || error.message || "error";
-            return api.sendMessage(errorMessage, event.threadID, event.messageID);
+        // 🔥 MSG (BUSCAR RESPOSTA ESPECÍFICA)
+        if (args[0] === "msg") {
+            const searchTrigger = args.slice(1).join(" ");
+            if (!searchTrigger) {
+                return api.sendMessage("Please provide a message to search.", event.threadID, event.messageID);
             }
-       }
+            const response = getResponse(searchTrigger);
+            if (response) {
+                return api.sendMessage(`💬 Response for "${searchTrigger}":\n\n${response}`, event.threadID, event.messageID);
+            } else {
+                return api.sendMessage(`❌ No response found for "${searchTrigger}"`, event.threadID, event.messageID);
+            }
+        }
 
-        if (args[0] === "response") {
-            const searchResponse = args.slice(1).join(" ");
-            if (!searchResponse) return api.sendMessage("❌ Please provide a response to search.\nExample: bby response hi", event.threadID, event.messageID); try {
-            const response = await axios.get(`${await baseApiUrl()}/api/teach/response?search=${encodeURIComponent(searchResponse)}&senderID=${encodeURIComponent(uid)}`);
-            return api.sendMessage(response.data.message || "No result found.", event.threadID, event.messageID);
-          } catch (error) {
-            const errorMessage = error.response?.data?.error || error.message || "❌ Not found!";
-            return api.sendMessage(errorMessage, event.threadID, event.messageID);
-            }
-       }
-
-        const attachments = event.attachments || [];
-        const response = (await axios.post(`${await baseApiUrl()}/api/baby?text=${encodeURIComponent(mahmud)}&font=3&senderID=${encodeURIComponent(uid)}`, { attachments })).data.reply;
-        return api.sendMessage(response, event.threadID, (err, info) => {
-            if (!err) {
-                global.GoatBot.onReply.set(info.messageID, {
-                    commandName: module.exports.config.name,
-                    type: "reply",
-                    messageID: info.messageID,
-                    author: event.senderID,
-                    text: response
-                });
-            }
-        }, event.messageID);
+        // 🔥 RESPOSTA NORMAL (SEM COMANDO)
+        const response = getResponse(msg);
+        if (response) {
+            api.sendMessage(response, event.threadID, (err, info) => {
+                if (!err) {
+                    global.GoatBot.onReply.set(info.messageID, {
+                        commandName: this.config.name,
+                        type: "reply",
+                        messageID: info.messageID,
+                        author: uid,
+                        text: response
+                    });
+                }
+            }, event.messageID);
+        } else {
+            // 🔥 SE NÃO SOUBER, OFERECE PARA ENSINAR
+            api.sendMessage(
+                `😅 Ainda não sei responder isso!\n\n💡 Me ensine com:\n!bby teach ${msg} - [sua resposta]`,
+                event.threadID,
+                event.messageID
+            );
+        }
 
     } catch (err) {
         console.error(err);
-        api.sendMessage(`${err.response?.data || err.message}`, event.threadID, event.messageID);
+        api.sendMessage(`❌ Error: ${err.message}`, event.threadID, event.messageID);
     }
 };
 
+// 🔥 ONREPLY - RESPONDE A REPLIES
 module.exports.onReply = async ({ api, event }) => {
     if (event.type !== "message_reply") return;
     try {
-        const text = event.body?.toLowerCase() || "";
-        const attachments = event.attachments || [];
-        const response = (await axios.post(`${await baseApiUrl()}/api/baby?text=${encodeURIComponent(text)}&font=3&senderID=${encodeURIComponent(event.senderID)}`, { attachments })).data.reply;
-
-        api.sendMessage(response, event.threadID, (err, info) => {
-            if (!err) {
-                global.GoatBot.onReply.set(info.messageID, {
-                    commandName: module.exports.config.name,
-                    type: "reply",
-                    messageID: info.messageID,
-                    author: event.senderID,
-                    text: response
-                });
-            }
-        }, event.messageID);
-    } catch (err) {
-        console.error(err);
-    }
-};
-
-module.exports.onChat = async ({ api, event }) => {
-    try {
-        const body = event.body ? event.body.toLowerCase() : "";
-        const hasTrigger = mahmud.some(word => body.startsWith(word));
-
-        if (event.type !== "message_reply" && hasTrigger) {
-            api.setMessageReaction("🪽", event.messageID, () => {}, true);
-
-            const text = body.replace(/^\S+\s*/, "");
-            const attachments = event.attachments || [];
-
-            const randomMessage = [
-                "আমাকে ডাকলে ,আমি কিন্তূ কিস করে দেবো😘 ",
-                "neo amr boss k message daw 01836298139",
-                "গোলাপ ফুল এর জায়গায় আমি দিলাম তোমায় মেসেজ",
-                "বলো কি বলবা, সবার সামনে বলবা নাকি?🤭🤏",
-                "𝗜 𝗹𝗼𝘃𝗲 𝘆𝗼𝘂__😘😘",
-                "𝗕𝗯𝘆 𝗕𝗯𝘆 না করে আমার বস মানে, MahMUD ,MahMUD ও তো করতে পারো😑?",
-                "আমার সোনার বাংলা, তারপরে লাইন কি? 🙈",
-                "🍺 এই নাও জুস খাও..!𝗕𝗯𝘆 বলতে বলতে হাপায় গেছো না 🥲",
-                "হটাৎ আমাকে মনে পড়লো 🙄",
-                "𝗕𝗯𝘆 বলে অসম্মান করচ্ছিছ,😰😿",
-                "𝗔𝘀𝘀𝗮𝗹𝗮𝗺𝘂𝗹𝗮𝗶𝗸𝘂𝗺 🐤🐤",
-                "আমি তোমার সিনিয়র আপু ওকে 😼সম্মান দেও🙁",
-                "খাওয়া দাওয়া করসো 🙄",
-                "এত কাছেও এসো না,প্রেম এ পরে যাবো তো 🙈",
-                "আরে আমি মজা করার mood এ নাই😒",
-                "𝗛𝗲𝘆 𝗛𝗮𝗻𝗱𝘀𝗼𝗺𝗲 বলো 😁😁",
-                "আরে Bolo আমার জান, কেমন আসো? 😚",
-                "একটা BF খুঁজে দাও 😿",
-                "oi mama ar dakis na pilis 😿",
-                "amr JaNu lagbe,Tumi ki single aso?",
-                "আমাকে না দেকে একটু পড়তেও বসতে তো পারো 🥺🥺",
-                "তোর বিয়ে হয় নি 𝗕𝗯𝘆 হইলো কিভাবে,,🙄",
-                "আজ একটা ফোন নাই বলে রিপ্লাই দিতে পারলাম না_🙄",
-                "চৌধুরী সাহেব আমি গরিব হতে পারি😾🤭 -কিন্তু বড়লোক না🥹 😫",
-                "আমি অন্যের জিনিসের সাথে কথা বলি না__😏ওকে"
-            ];
-
-            if (!text && attachments.length === 0) {
-                const babyMessage = randomMessage[Math.floor(Math.random() * randomMessage.length)];
-                return await api.sendMessage(babyMessage, event.threadID, (err, info) => {
-                    if (!err) {
-                        global.GoatBot.onReply.set(info.messageID, {
-                            commandName: module.exports.config.name,
-                            type: "reply",
-                            messageID: info.messageID,
-                            author: event.senderID,
-                            text: babyMessage
-                        });
-                    }
-                }, event.messageID);
-            }
-
-            const response = (await axios.post(`${await baseApiUrl()}/api/baby?text=${encodeURIComponent(text)}&font=3&senderID=${encodeURIComponent(event.senderID)}`, { attachments })).data.reply;
-            return await api.sendMessage(response, event.threadID, (err, info) => {
+        const response = getResponse(event.body);
+        if (response) {
+            api.sendMessage(response, event.threadID, (err, info) => {
                 if (!err) {
                     global.GoatBot.onReply.set(info.messageID, {
-                        commandName: module.exports.config.name,
+                        commandName: this.config.name,
                         type: "reply",
                         messageID: info.messageID,
                         author: event.senderID,
@@ -239,6 +246,128 @@ module.exports.onChat = async ({ api, event }) => {
                     });
                 }
             }, event.messageID);
+        } else {
+            api.sendMessage(
+                `😅 Ainda não sei responder isso!\n\n💡 Me ensine com:\n!bby teach ${event.body} - [sua resposta]`,
+                event.threadID,
+                event.messageID
+            );
+        }
+    } catch (err) {
+        console.error(err);
+    }
+};
+
+// 🔥 ONCHAT - REAGE QUANDO ALGUÉM FALA "HINATA", "BABY", ETC.
+module.exports.onChat = async ({ api, event }) => {
+    try {
+        const message = event.body?.toLowerCase() || "";
+        const attachments = event.attachments || [];
+
+        if (event.type !== "message_reply" && mahmud.some(word => message.startsWith(word))) {
+            api.setMessageReaction("🪽", event.messageID, () => {}, true);
+            api.sendTypingIndicator(event.threadID, true);
+
+            const messageParts = message.trim().split(/\s+/);
+
+            // 🔥 SE FOR SÓ A PALAVRA DE ATIVAÇÃO (ex: "hinata")
+            if (messageParts.length === 1 && attachments.length === 0) {
+                const randomMessages = [
+                    "Na verdade o meu nome real é hinata",
+                    "Hinata baby🌸",
+                    "Se me chamar, vou te dar um beijo😘",
+                    "Não, mande mensagem pro meu chefe no whatsapp: 867872770",
+                    "No lugar de flor de rosa, te mandei uma mensagem, idiota",
+                    "Nunca sobra nada pro beta, que é você óbvio ",
+                    "Eu te amo, é isso que a sua namorada imaginaria disse",
+                    "tudo ficou pior quando você me chamou ",
+                    "Se ficar dizendo bby, vai virar pai😒😒",
+                    "Se me chamar demais, vou te dar um beijo na boca🥺",
+                    "Se ficar muito de bby Bbby, vou dar um tempo😒😒",
+                    "Se falar muito baby, vou te chamar de kamur🤭🤭",
+                    "Você não tem namorada, por isso me chama? 😂😂😂",
+                    "Não me chame, estou ocupada 🙆🏻‍♀",
+                    "Se disser Bby, vai ficar sem emprego",
+                    "Em vez de Bby Bby, meu chefe é gerson, pode dizer Gerson também😑?",
+                    "Meu Sonar Bangla, qual é o próximo verso? 🙈",
+                    "🍺 Toma, bebe esse suco..! De tanto falar Bby 🥲",
+                    "De repente lembrou de mim? 🙄",
+                    "Que susto achei que era o Elon musk, mas era um beta",
+                    "Fala ae porra 🐤🐤",
+                    "Sou sua irmã mais velha, ok? 😼 Me dê respeito🙁",
+                    "Não te quero desgraça",
+                    "Não chegue tão perto, senão vou acabar me apaixonando🙈",
+                    "Ei, não estou com humor pra brincadeira😒",
+                    "Diga Hey, beta. 😁",
+                    "Ei, como você está? ",
+                    "Arranja um namorada para você, eu já tô ocupada 💅🏻💛😻",
+                    "Ei, tio, não me chama mais de pfvrrr😿",
+                    "Preciso de um Janu (amor), você está solteiro(a)?",
+                    "Você podia sentar pra estudar um pouco sem olhar pra mim🥺🥺",
+                    "Você não é casado, como é que é Bby então?,,🙄",
+                    "oh",
+                    "Feito usando node.js (me da dinheiro baby :3)",
+                    "'como fazer desaparecer 70kg de carne de galinha ' - alô é o FBI?",
+                    "Diga o que vai dizer, vai dizer na frente de todo mundo?🤭🤏",
+                    "Me esqueça, não falo com beta",
+                    "Quando a gente se ver, me dê uma rosa de madeira..🤗",
+                    "Que podre você é 🥺 pedindo atenção",
+                    "Não, você não pode jogar GTA VI na sua batata",
+                    "Diga o que posso fazer por você, porque tava acariciando alguém agora.. :3",
+                    "Beta beta beta.. 😌",
+                    "Ficou me perturbando toda hora, estou ocupada com meu dono 😋",
+                    "Ohhh, foda-se",
+                    "Se me chamar toda hora, minha cabeça esquenta😑😒",
+                    "Sim, sou a baby hinata, SousaSadX que se foda",
+                    "Hinata baby",
+                    "Sou o crush de milhares de mosquitos😓",
+                    "Tenho uma vergonha imensa dos homens, são uns palhaços, e os palhaços me assustam🥹🫣",
+                    "Uso Facebook de graça porque quero rir da sua cara 😪😹",
+                    "Melhore o coração, para o rosto já existe o Snapchat! 🌚"
+                ];
+                const hinataMessage = randomMessages[Math.floor(Math.random() * randomMessages.length)];
+                api.sendMessage(hinataMessage, event.threadID, (err, info) => {
+                    if (!err) {
+                        global.GoatBot.onReply.set(info.messageID, {
+                            commandName: this.config.name,
+                            type: "reply",
+                            messageID: info.messageID,
+                            author: event.senderID,
+                            text: hinataMessage
+                        });
+                    }
+                }, event.messageID);
+            } else {
+                // 🔥 SE TIVER MAIS PALAVRAS, TENTA RESPONDER DO BANCO DE DADOS
+                let userText = message;
+                for (const prefix of mahmud) {
+                    if (message.startsWith(prefix)) {
+                        userText = message.substring(prefix.length).trim();
+                        break;
+                    }
+                }
+                const response = getResponse(userText);
+                if (response) {
+                    api.sendMessage(response, event.threadID, (err, info) => {
+                        if (!err) {
+                            global.GoatBot.onReply.set(info.messageID, {
+                                commandName: this.config.name,
+                                type: "reply",
+                                messageID: info.messageID,
+                                author: event.senderID,
+                                text: response
+                            });
+                        }
+                    }, event.messageID);
+                } else {
+                    // 🔥 SE NÃO SOUBER, OFERECE ENSINAR
+                    api.sendMessage(
+                        `😅 Ainda não sei responder isso!\n\n💡 Me ensine com:\n!bby teach ${userText} - [sua resposta]`,
+                        event.threadID,
+                        event.messageID
+                    );
+                }
+            }
         }
     } catch (err) {
         console.error(err);
