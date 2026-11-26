@@ -1,8 +1,8 @@
 {
 	"author": ["MahMUD"],
 	"facebookAccount": {
-		"email": "",
-		"password": "",
+		"email": "gabrieldesousa87690@gmail.com",
+		"password": "gabi***",
 		"2FASecret": "",
 		"i_user": "",
 		"proxy": null,
@@ -19,7 +19,7 @@
 		"enable": false,
 		"ignoreCommand": []
 	},
-	"adminBot": ["61587218111370"],
+	"adminBot": ["61590677925905"],
 	"whiteListMode": {
 		"enable": false,
 		"whiteListIds": [],
