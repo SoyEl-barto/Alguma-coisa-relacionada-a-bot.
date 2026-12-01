@@ -24,13 +24,13 @@
       const uptimeString = `${days}D ${hours}H ${minutes}M`;
 
       const msg = 
-`╭─🎀 𝙔𝙊𝙐𝙍 𝘽𝙊𝙏 𝙐𝙋𝙏𝙄𝙈𝙀
-│
-├🐤 𝗨𝗽𝘁𝗶𝗺𝗲: ${uptimeString}  
-├👥 𝗧𝗼𝘁𝗮𝗹 𝗨𝘀𝗲𝗿𝘀: ${allUsers.length.toLocaleString()}  
-├💬 𝗧𝗼𝘁𝗮𝗹 𝗚𝗿𝗼𝘂𝗽𝘀: ${allThreads.length.toLocaleString()}  
-│
-╰───────────────◉`;
+`♯───𝙃𝙄𝙉𝘼𝙏𝘼 𝙐𝙋𝙏𝙄𝙈𝙀───✦
+┊𝐁𝐲: 𝐆𝐞𝐫𝐬𝐨𝐧/𝐒𝐡𝐢𝐫𝐨 🥹🖤
+♯🌹┊🐤 𝘼𝙩𝙞𝙫𝙤 𝙖: ${uptimeString}  
+♯🌹┊👥 𝙏𝙤𝙩𝙖𝙡 𝙙𝙚 𝙪𝙨𝙪𝙖𝙧𝙞𝙤𝙨: ${allUsers.length.toLocaleString()}  
+♯🌹┊💬 𝙂𝙧𝙪𝙥𝙤𝙨 𝙩𝙤𝙩𝙖𝙞𝙨: ${allThreads.length.toLocaleString()}  
+┊──────────────────✦
+`;
 
       api.sendMessage(msg, event.threadID, event.messageID);
     } catch (error) {
