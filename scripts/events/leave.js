@@ -19,13 +19,13 @@ module.exports = {
 			defaultLeaveMessage: "{userName} đã {type} khỏi nhóm"
 		},
 		en: {
-			session1: "morning",
-			session2: "noon",
-			session3: "afternoon",
-			session4: "evening",
-			leaveType1: "left",
-			leaveType2: "was kicked from",
-			defaultLeaveMessage: "{userName} {type} the group"
+			session1: "dia",
+			session2: "dia",
+			session3: "tarde",
+			session4: "noite",
+			leaveType1: "saiu",
+			leaveType2: "foi banido",
+			defaultLeaveMessage: "Bom(a) {session} o(a) {userName} filho(a) {type} do grupo"
 		}
 	},
 
