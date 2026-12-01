@@ -1,134 +1,134 @@
 const { getPrefix } = global.utils;
 const { commands, aliases } = global.GoatBot;
 
-module.exports = {
-        config: {
-                name: "help",
-                version: "1.7",
-                author: "MahMUD",
-                countDown: 5,
-                role: 0,
-                shortDescription: {
-                        en: "View command usage and list all commands",
-                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
-                        vi: "Xem cách sử dụng và danh sách lệnh"
-                },
-                longDescription: {
-                        en: "View command usage and list all commands directly",
-                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
-                        vi: "Xem cách sử dụng và danh sách lệnh"
-                },
-                category: "info",
-                guide: {
-                        en: "{pn} [command name]",
-                        bn: "{pn} [কমান্ডের নাম]",
-                        vi: "{pn} [tên lệnh]"
-                },
-                priority: 1,
-        },
-
-        onStart: async function ({ message, args, event, threadsData, role }) {
-                const { threadID } = event;
-                const threadData = await threadsData.get(threadID);
-                const prefix = getPrefix(threadID);
-                const langCode = threadData.data.lang || global.GoatBot.config.language || "en";
-
-                if (args.length === 0) {
-                        const categories = {};
-                        let msg = "";
-
-                        for (const [name, value] of commands) {
-                                if (value.config.role > 0 && role < value.config.role) continue;
-                                
-                                const category = value.config.category || "Uncategorized";
-                                categories[category] = categories[category] || { commands: [] };
-                                if (!categories[category].commands.includes(name)) {
-                                        categories[category].commands.push(name);
-                                }
-                        }
-
-                        Object.keys(categories).sort().forEach((category) => {
-                                msg += `\n╭─────⭓ ${category.toUpperCase()}`;
-                                const names = categories[category].commands.sort();
-                                for (let i = 0; i < names.length; i += 3) {
-                                        const cmds = names.slice(i, i + 3).map((item) => `✧${item}`);
-                                        msg += `\n│ ${cmds.join("  ")}`;
-                                }
-                                msg += `\n╰────────────⭓\n`;
-                        });
-
-                        const totalCommands = commands.size;
-                        let helpHint = langCode === "bn" ? `বিস্তারিত দেখতে ${prefix}help <কমান্ড> লিখুন।` : 
-                                       langCode === "vi" ? `Nhập ${prefix}help <lệnh> để xem chi tiết.` : 
-                                       `Type ${prefix}help <cmd> to see details.`;
-
-                        msg += `\n\n⭔ Total Commands: ${totalCommands}\n⭔ ${helpHint}\n`;
-                        msg += `\n╭─✦ ADMIN: MahMUD 彡\n├‣ WHATSAPP\n╰‣ 01836298139`;
-
-                        try {
-                                const hh = await message.reply({ body: msg });
-                                setTimeout(() => message.unsend(hh.messageID), 80000);
-                        } catch (error) {
-                                console.error("Help Error:", error);
-                        }
-
-                } else {
-                        const commandName = args[0].toLowerCase();
-                        const command = commands.get(commandName) || commands.get(aliases.get(commandName));
-
-                        if (!command) {
-                                const notFound = langCode === "bn" ? `❌ | বেবি, "${commandName}" নামে কোনো কমান্ড নেই!` : 
-                                                 langCode === "vi" ? `❌ | Không tìm thấy lệnh "${commandName}".` : 
-                                                 `❌ | Command "${commandName}" not found.`;
-                                return message.reply(notFound);
-                        }
-
-                        const config = command.config;
-                        const roleText = roleTextToString(config.role, langCode);
-
-                        const labels = {
-                                bn: { name: "নাম", alias: "ডাকনাম", info: "তথ্য", desc: "বর্ণনা", author: "লেখক", guide: "নির্দেশনা", usage: "ভার্সন ও পারমিশন", ver: "ভার্সন", role: "অনুমতি", none: "নেই", unknown: "অজানা" },
-                                vi: { name: "Tên", alias: "Tên khác", info: "Thông tin", desc: "Mô tả", author: "Tác giả", guide: "Hướng dẫn", usage: "Phiên bản & Quyền", ver: "Phiên bản", role: "Quyền hạn", none: "Không có", unknown: "Không xác định" },
-                                en: { name: "NAME", alias: "Aliases", info: "INFO", desc: "Description", author: "Author", guide: "Guide", usage: "Details", ver: "Version", role: "Role", none: "None", unknown: "Unknown" }
-                        };
-
-                        const lb = labels[langCode] || labels.en;
-                        const desc = config.description?.[langCode] || config.description?.en || config.longDescription?.[langCode] || config.longDescription?.en || "No description";
-                        const guideBody = config.guide?.[langCode] || config.guide?.en || "";
-                        
-                        const usage = guideBody
-                                .replace(/{pn}/g, prefix + config.name)
-                                .replace(/{p}/g, prefix)
-                                .replace(/{n}/g, config.name);
-
-                        const response = `╭─────────⭓\n` +
-                                         `│ 🎀 ${lb.name}: ${config.name}\n` +
-                                         `│ 📃 ${lb.alias}: ${config.aliases ? config.aliases.join(", ") : lb.none}\n` +
-                                         `├──‣ ${lb.info}\n` +
-                                         `│ 📝 ${lb.desc}: ${desc}\n` +
-                                         `│ 👑 ${lb.author}: ${config.author || lb.unknown}\n` +
-                                         `│ 📚 ${lb.guide}: ${usage || prefix + config.name}\n` +
-                                         `├──‣ ${lb.usage}\n` +
-                                         `│ ⭐ ${lb.ver}: ${config.version || "1.0"}\n` +
-                                         `│ ♻️ ${lb.role}: ${roleText}\n` +
-                                         `╰────────────⭓`;
-
-                        const helpMessage = await message.reply(response);
-                        setTimeout(() => message.unsend(helpMessage.messageID), 80000);
-                }
-        }
+// 🎨 Estilo visual para cada categoria (usando os emojis do seu modelo)
+const categoriesStyle = {
+    "info": { icon: "🌐", name: "INFORMAÇÕES" },
+    "rpg": { icon: "🎲", name: "HOTEL & RPG" },
+    "game": { icon: "🎮", name: "JOGOS" },
+    "admin": { icon: "👑", name: "ADMINISTRAÇÃO" },
+    "economy": { icon: "💰", name: "ECONOMIA" },
+    "config": { icon: "⚙️", name: "CONFIGURAÇÕES" },
+    "tools": { icon: "🛠️", name: "FERRAMENTAS" },
+    "uncategorized": { icon: "📦", name: "OUTROS" }
 };
 
-function roleTextToString(role, lang) {
-        const roles = {
-                bn: ["সব ইউজার", "গ্রুপ অ্যাডমিন", "বোট অ্যাডমিন", "ডেভেলপার (Dev)", "ভিআইপি (VIP)", "NSFW ইউজার"],
-                en: ["All users", "Group Admin", "Bot Admin", "Developer", "VIP User", "NSFW User"],
-                vi: ["Tất cả người dùng", "Quản trị viên nhóm", "Admin bot", "Người phát triển", "Người dùng VIP", "Người dùng NSFW"]
-        };
+// 🌸 Emojis para enfeitar os comandos
+const cmdEmojis = ["🌸", "🍒", "🤍", "🦋", "🌺", "🧸", "✨", "🍰"];
 
-        const r = roles[lang] || roles.en;
-        if (role >= 0 && role <= 5) {
-                return `${role} (${r[role]})`;
+module.exports = {
+    config: {
+        name: "ajuda",
+        aliases: ["help", "menu"],
+        version: "4.0",
+        author: "SadX",
+        countDown: 5,
+        role: 0,
+        shortDescription: { pt: "Ver os comandos do bot" },
+        longDescription: { pt: "Mostra todos os comandos disponíveis" },
+        category: "info",
+        guide: { pt: "{pn} [comando]" },
+        priority: 1,
+    },
+
+    onStart: async function ({ message, args, event, threadsData, role }) {
+        const { threadID } = event;
+        const prefix = getPrefix(threadID);
+
+        // ─── MENU GERAL ───
+        if (args.length === 0) {
+            const categorized = {};
+
+            for (const [name, value] of commands) {
+                if (value.config.role > 0 && role < value.config.role) continue;
+                
+                const cat = (value.config.category || "uncategorized").toLowerCase();
+                categorized[cat] = categorized[cat] || [];
+                if (!categorized[cat].includes(name)) {
+                    categorized[cat].push(name);
+                }
+            }
+
+            // Cabeçalho principal
+            let msg = `┍───────────────────┐\n`;
+            msg += `│𝗛𝗜𝗡𝗔𝗧𝗔 𝗕𝗢𝗧 𝗠𝗘𝗡𝗨 🌸🤍🍒 │\n`;
+            msg += `│       𝑷𝑹𝑬𝑭𝑰𝑿: [ ${prefix} ]               │\n`;
+            msg += `┗───────────────────┛\n\n`;
+
+            const sortedCats = Object.keys(categorized).sort();
+
+            // Loop das categorias
+            for (const cat of sortedCats) {
+                const style = categoriesStyle[cat] || categoriesStyle["uncategorized"];
+                
+                msg += `╭───────────────\n`;
+                msg += `│           𝗖𝗮𝘁𝗲𝗴𝗼𝗿𝘆: ${style.icon} ${style.name}\n`;
+                
+                const names = categorized[cat].sort();
+                let emojiIndex = 0;
+
+                for (const name of names) {
+                    const emoji = cmdEmojis[emojiIndex % cmdEmojis.length];
+                    msg += `│ ${emoji} ${name}\n`;
+                    emojiIndex++;
+                }
+                msg += `╰───────────────\n\n`;
+            }
+
+            msg += `🍒 𝗗𝗶𝗴𝗶𝘁𝗲 \`${prefix}𝗮𝗷𝘂𝗱𝗮 [comando]\` 𝗽𝗮𝗿𝗮 𝗱𝗲𝘁𝗮𝗹𝗵𝗲𝘀.\n`;
+            msg += `𝗛𝗶𝗻𝗮𝘁𝗮 𝗯𝗼𝘁 © 2026-2027`;
+
+            const helpMsg = await message.reply(msg);
+            // Apaga o menu após 2 minutos para não poluir
+            setTimeout(() => message.unsend(helpMsg.messageID), 3000);
+        } 
+        
+        // ─── DETALHES DE UM COMANDO ESPECÍFICO ───
+        else {
+            const commandName = args[0].toLowerCase();
+            const command = commands.get(commandName) || commands.get(aliases.get(commandName));
+
+            if (!command) {
+                return message.reply(`❌ | O comando "${commandName}" não existe.\n💡 *Use \`${prefix}ajuda\` para ver a lista.*`);
+            }
+
+            const config = command.config;
+            
+            // Formata as permissões (roles)
+            const roles = ["Todos os Usuários", "Admin do Grupo", "Admin do Bot", "Desenvolvedor", "VIP"];
+            const roleText = roles[config.role] || "Desconhecido";
+
+            // Pega a descrição e o guia
+            const desc = config.description?.pt || config.description?.en || config.longDescription?.pt || "Sem descrição.";
+            const guide = config.guide?.pt || config.guide?.en || "";
+
+            // Formata o guia trocando {pn} pelo prefixo
+            const usage = guide
+                .replace(/{pn}/g, prefix + config.name)
+                .replace(/{p}/g, prefix)
+                .replace(/{n}/g, config.name);
+
+            const response = `
+┍───────────────────┐
+│𝐃𝐄𝐓𝐀𝐋𝐇𝐄𝐒 𝐃𝐎 𝐂𝐎𝐌𝐀𝐍𝐃𝐎🔍│
+┗───────────────────┛
+
+╭───────────────
+│ 🌸 **Nome:** ${config.name}
+│ 🍒 **Descrição:** ${desc}
+│ 🤍 **Uso:** ${usage || `${prefix}${config.name}`}
+│ 🦋 **Categoria:** ${config.category || "Outros"}
+│ ✨ **Aliases:** ${config.aliases ? config.aliases.map(a => `\`${a}\``).join(", ") : "Nenhum"}
+│ 🧸 **Autor:** ${config.author || "Desconhecido"}
+│ 🍰 **Versão:** ${config.version || "1.0"}
+│ 🌺 **Permissão:** ${roleText}
+╰───────────────
+
+💡 *Digite \`${prefix}ajuda\` para voltar ao menu.*
+            `.trim();
+
+            const helpMsg = await message.reply(response);
+            setTimeout(() => message.unsend(helpMsg.messageID), 120000);
         }
-        return `${role} (Unknown)`;
-}
+    }
+};
