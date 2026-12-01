@@ -39,13 +39,13 @@ module.exports = {
 			myPrefix: "🌐 Prefix của hệ thống: %1\n🛸 Prefix của nhóm bạn: %2"
 		},
 		en: {
-			reset: "Your prefix has been reset to default: %1",
-			onlyAdmin: "Only admin can change prefix of system bot",
-			confirmGlobal: "Please react to this message to confirm change prefix of system bot",
+			reset: "Você resetou o prefixo para o padrão: %1",
+			onlyAdmin: "apenas admistradores do grupo, admins e dono do bot pode mudar o prefixo 🌸✨ ",
+			confirmGlobal: "por favor, reaja a está mensagem para mudar de prefixo ✨",
 			confirmThisThread: "Please react to this message to confirm change prefix in your box chat",
-			successGlobal: "Changed prefix of system bot to: %1",
-			successThisThread: "Changed prefix in your box chat to: %1",
-			myPrefix: "🌐 System prefix: %1\n🛸 Your box chat prefix: %2"
+			successGlobal: "Você mudou o prefixo para %1 com sucesso 😉",
+			successThisThread: "você mudou o prefixo do grupo para: %1",
+			myPrefix: "Prefixo principal 🌸✨: %1\n Prefixo do grupo🥹: %2"
 		}
 	},
 
