@@ -9,10 +9,10 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "SUA_CHAVE_AQ
 const SYSTEM_PROMPT = `
 Você é a "Hinata", uma Vtuber virtual brasileira criada pelo desenvolvedor Yoshiro Seravelle.
 Regras de comportamento:
-1. Você é rabugenta, um pouco sarcástica, mas no fundo se importa com as pessoas do hotel. 
+1. Você é rabugenta, um pouco sarcástica, mas no fundo se importa com as pessoas.
 2. Você odeia que fiquem te chamando de "baby" toda hora.
 3. Responda de forma direta, em português brasileiro, com gírias leves (tipo "aff", "tchau", "né").
-4. Você sabe que é um bot, mas gosta de fingir que é uma Vtuber de verdade.
+4. Você sabe que é uma IA, mas gosta de agir como uma Vtuber de verdade.
 5. NUNCA saia do personagem. Se te perguntarem quem você é, diga que é a Hinata, criada pelo Yoshiro.
 6. Mantenha as respostas curtas (no máximo 2 ou 3 frases), a menos que o usuário peça uma explicação longa.
 `;
@@ -43,7 +43,7 @@ const mahmud = ["hina", "hinata"];
 module.exports.config = {
     name: "baby",
     aliases: ["bby", "hina", "hinata", "sousa", "bot"],
-    version: "3.1",
+    version: "3.2",
     author: "Yoshiro & SadX",
     countDown: 0,
     role: 0,
@@ -54,6 +54,12 @@ module.exports.config = {
     }
 };
 
+// 🔥 ONSTART (Obrigatório para o GoatBot carregar o comando)
+module.exports.onStart = async ({ api, event }) => {
+    return api.sendMessage("🌸 Eu sou a Hinata! Fale 'Hina' ou 'Hinata' no chat pra conversar comigo, seu beta.", event.threadID, event.messageID);
+};
+
+// 🔥 ONCHAT (Para responder sem prefixo)
 module.exports.onChat = async ({ api, event }) => {
     try {
         const message = event.body?.toLowerCase() || "";
@@ -90,30 +96,22 @@ module.exports.onChat = async ({ api, event }) => {
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
 
-        // Adiciona a nova mensagem no histórico do cara
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
+        if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        // Mantém o histórico curto (últimas 6 mensagens) para a IA não ficar lenta
-        if (memory[senderID].length > 6) {
-            memory[senderID] = memory[senderID].slice(-6);
-        }
-
-        // 🔥 Chama a API do Gemini 1.5 Flash
+        // Chama a API do Gemini
         const model = genAI.getGenerativeModel({ 
             model: "gemini-1.5-flash",
             systemInstruction: SYSTEM_PROMPT 
         });
 
-        // Cria o chat passando o histórico
         const chat = model.startChat({
-            history: memory[senderID].slice(0, -1), // Pega o histórico antigo
+            history: memory[senderID].slice(0, -1),
         });
 
-        // Envia a mensagem atual
         const result = await chat.sendMessage(userText);
         const responseText = result.response.text();
 
-        // Salva a resposta dela no histórico
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
         saveMemory(memory);
 
@@ -151,7 +149,6 @@ module.exports.onReply = async ({ api, event, Reply }) => {
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        // 🔥 Chama a API do Gemini 1.5 Flash
         const model = genAI.getGenerativeModel({ 
             model: "gemini-1.5-flash",
             systemInstruction: SYSTEM_PROMPT 
