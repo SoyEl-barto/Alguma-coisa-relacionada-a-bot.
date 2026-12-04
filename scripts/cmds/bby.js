@@ -1,9 +1,9 @@
 const fs = require('fs-extra');
 const path = require('path');
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const axios = require('axios');
 
-// 🔥 SUA CHAVE NOVA (Confirmada e funcionando!)
-const genAI = new GoogleGenerativeAI("AQ.Ab8RN6K9qdxkA-nNPhwtbqss1xN1n04HkiWVuPLnO9Pe56fUxg");
+// 🔥 SUA CHAVE AQUI
+const API_KEY = "AQ.Ab8RN6K9qdxkA-nNPhwtbqss1xN1n04HkiWVuPLnO9Pe56fUxg";
 
 const SYSTEM_PROMPT = `
 Você é a "Hinata", uma Vtuber virtual brasileira criada pelo desenvolvedor Yoshiro Seravelle.
@@ -36,17 +36,49 @@ function saveMemory(data) {
 const memory = loadMemory();
 const mahmud = ["hina", "hinata"];
 
-// 🔥 LISTA DE MODELOS ATUALIZADA COM O QUE A SUA CHAVE ENXERGA
+// 🔥 MODELOS DISPONÍVEIS NA SUA CHAVE (Pegos da sua lista!)
 const MODELOS = [
     "gemini-2.5-flash", 
-    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-lite", 
     "gemini-2.5-pro"
 ];
+
+// 🔥 FUNÇÃO QUE CHAMA O GEMINI VIA AXIOS PURO (Sem biblioteca)
+async function chamarGemini(historico, userText) {
+    for (const modelo of MODELOS) {
+        try {
+            // Força a API v1 e o modelo novo
+            const url = `https://generativelanguage.googleapis.com/v1/models/${modelo}:generateContent?key=${API_KEY}`;
+            
+            // Monta o histórico no formato que o Google exige
+            const contents = historico.map(msg => ({
+                role: msg.role === "model" ? "model" : "user",
+                parts: [{ text: msg.parts[0].text }]
+            }));
+            
+            // Adiciona a mensagem atual
+            contents.push({ role: "user", parts: [{ text: userText }] });
+
+            const response = await axios.post(url, {
+                contents: contents,
+                systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }
+            }, { timeout: 15000 });
+
+            // Se deu certo, retorna o texto
+            if (response.data.candidates && response.data.candidates[0].content) {
+                return response.data.candidates[0].content.parts[0].text;
+            }
+        } catch (err) {
+            console.log(`[HINATA] Erro no modelo ${modelo}: ${err.response?.data?.error?.message || err.message}`);
+        }
+    }
+    return null; // Se todos falharem
+}
 
 module.exports.config = {
     name: "baby",
     aliases: ["bby", "hina", "hinata", "sousa", "bot"],
-    version: "4.0",
+    version: "5.0",
     author: "Yoshiro & SadX",
     countDown: 0,
     role: 0,
@@ -83,37 +115,18 @@ module.exports.onChat = async ({ api, event }) => {
 
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
-        memory[senderID].push({ role: "user", parts: [{ text: userText }] });
-        if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        let responseText = null;
-        let modeloUsado = "";
-
-        for (const nomeModelo of MODELOS) {
-            try {
-                const model = genAI.getGenerativeModel({ 
-                    model: nomeModelo,
-                    systemInstruction: SYSTEM_PROMPT 
-                }, { apiVersion: 'v1' });
-
-                const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
-                const result = await chat.sendMessage(userText);
-                
-                responseText = result.response.text();
-                modeloUsado = nomeModelo;
-                break; 
-            } catch (e) {
-                console.log(`[HINATA] Falha no modelo ${nomeModelo}: ${e.message.substring(0, 50)}...`);
-            }
-        }
+        // 🔥 CHAMA A FUNÇÃO AXIOS
+        const responseText = await chamarGemini(memory[senderID], userText);
 
         if (!responseText) {
             throw new Error("Nenhum modelo respondeu. A chave pode estar inválida ou bloqueada.");
         }
 
-        console.log(`[HINATA] Respondeu usando o modelo: ${modeloUsado}`);
-
+        // Salva no histórico
+        memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
+        if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
         saveMemory(memory);
 
         api.sendMessage(responseText, event.threadID, (err, info) => {
@@ -144,31 +157,14 @@ module.exports.onReply = async ({ api, event, Reply }) => {
 
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
-        memory[senderID].push({ role: "user", parts: [{ text: userText }] });
-        if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        let responseText = null;
-
-        for (const nomeModelo of MODELOS) {
-            try {
-                const model = genAI.getGenerativeModel({ 
-                    model: nomeModelo,
-                    systemInstruction: SYSTEM_PROMPT 
-                }, { apiVersion: 'v1' });
-
-                const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
-                const result = await chat.sendMessage(userText);
-                
-                responseText = result.response.text();
-                break; 
-            } catch (e) {
-                console.log(`[HINATA] Falha no reply com modelo ${nomeModelo}...`);
-            }
-        }
+        const responseText = await chamarGemini(memory[senderID], userText);
 
         if (!responseText) throw new Error("Nenhum modelo respondeu no reply.");
 
+        memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
+        if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
         saveMemory(memory);
 
         api.sendMessage(responseText, event.threadID, (err, info) => {
