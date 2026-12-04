@@ -2,8 +2,8 @@ const fs = require('fs-extra');
 const path = require('path');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
-// 🔥 CHAVE DIRETA
-const genAI = new GoogleGenerativeAI("AQ.Ab8RN6ItfHj5sZ1f6RzjN9HYGWubBVI3aQLYuCxSgsW5Kacpuw");
+// 🔥 SUA CHAVE NOVA (Confirmada e funcionando!)
+const genAI = new GoogleGenerativeAI("AQ.Ab8RN6K9qdxkA-nNPhwtbqss1xN1n04HkiWVuPLnO9Pe56fUxg");
 
 const SYSTEM_PROMPT = `
 Você é a "Hinata", uma Vtuber virtual brasileira criada pelo desenvolvedor Yoshiro Seravelle.
@@ -36,18 +36,17 @@ function saveMemory(data) {
 const memory = loadMemory();
 const mahmud = ["hina", "hinata"];
 
-// 🔥 LISTA DE MODELOS PARA TENTAR (Do mais novo ao mais antigo)
+// 🔥 LISTA DE MODELOS ATUALIZADA COM O QUE A SUA CHAVE ENXERGA
 const MODELOS = [
-    "gemini-1.5-flash",
-    "gemini-1.5-flash-latest",
-    "gemini-pro",
-    "gemini-1.0-pro"
+    "gemini-2.5-flash", 
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-pro"
 ];
 
 module.exports.config = {
     name: "baby",
     aliases: ["bby", "hina", "hinata", "sousa", "bot"],
-    version: "3.6",
+    version: "4.0",
     author: "Yoshiro & SadX",
     countDown: 0,
     role: 0,
@@ -90,7 +89,6 @@ module.exports.onChat = async ({ api, event }) => {
         let responseText = null;
         let modeloUsado = "";
 
-        // 🔥 TENTA CADA MODELO ATÉ UM FUNCIONAR
         for (const nomeModelo of MODELOS) {
             try {
                 const model = genAI.getGenerativeModel({ 
@@ -103,18 +101,14 @@ module.exports.onChat = async ({ api, event }) => {
                 
                 responseText = result.response.text();
                 modeloUsado = nomeModelo;
-                break; // Se deu certo, para de tentar
+                break; 
             } catch (e) {
-                console.log(`[HINATA] Modelo ${nomeModelo} falhou: ${e.message.substring(0, 50)}...`);
-                // Se o erro for de cota, já para tudo (não adianta tentar outro modelo)
-                if (e.message.includes("429")) {
-                    throw new Error("Cota excedida! Tô cansada, tenta daqui a pouco.");
-                }
+                console.log(`[HINATA] Falha no modelo ${nomeModelo}: ${e.message.substring(0, 50)}...`);
             }
         }
 
         if (!responseText) {
-            throw new Error("Nenhum modelo do Google respondeu. Verifique a chave ou os modelos disponíveis.");
+            throw new Error("Nenhum modelo respondeu. A chave pode estar inválida ou bloqueada.");
         }
 
         console.log(`[HINATA] Respondeu usando o modelo: ${modeloUsado}`);
@@ -168,12 +162,11 @@ module.exports.onReply = async ({ api, event, Reply }) => {
                 responseText = result.response.text();
                 break; 
             } catch (e) {
-                console.log(`[HINATA] Reply com modelo ${nomeModelo} falhou.`);
-                if (e.message.includes("429")) throw new Error("Cota excedida!");
+                console.log(`[HINATA] Falha no reply com modelo ${nomeModelo}...`);
             }
         }
 
-        if (!responseText) throw new Error("Nenhum modelo respondeu.");
+        if (!responseText) throw new Error("Nenhum modelo respondeu no reply.");
 
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
         saveMemory(memory);
