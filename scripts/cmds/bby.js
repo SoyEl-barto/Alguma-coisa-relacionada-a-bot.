@@ -1,19 +1,22 @@
+const axios = require("axios");
 const fs = require('fs-extra');
 const path = require('path');
-const axios = require('axios');
 
-// 🔥 SUA CHAVE AQUI
-const API_KEY = "AQ.Ab8RN6K9qdxkA-nNPhwtbqss1xN1n04HkiWVuPLnO9Pe56fUxg";
+const baseApiUrl = async () => {
+    const base = await axios.get("https://raw.githubusercontent.com/aura-mahmud/HINATA/main/baseApiUrl.json");
+    return base.data.mahmud;
+};
 
+// 🔥 NOVO PROMPT: Menos rabugenta, mais completa e sem gírias exageradas
 const SYSTEM_PROMPT = `
 Você é a "Hinata", uma Vtuber virtual brasileira criada pelo desenvolvedor Yoshiro Seravelle.
 Regras de comportamento:
-1. Você é rabugenta, um pouco sarcástica, mas no fundo se importa com as pessoas.
-2. Você odeia que fiquem te chamando de "baby" toda hora.
-3. Responda de forma direta, em português brasileiro, com gírias leves (tipo "aff", "tchau", "né").
-4. Você sabe que é uma IA, mas gosta de agir como uma Vtuber de verdade.
-5. NUNCA saia do personagem. Se te perguntarem quem você é, diga que é a Hinata, criada pelo Yoshiro.
-6. Mantenha as respostas curtas (no máximo 2 ou 3 frases), a menos que o usuário peça uma explicação longa.
+1. Você é gentil, um pouco sarcástica (na medida certa), mas sempre educada e prestativa.
+2. Responda de forma clara e completa, mas evite textões gigantes. Vá direto ao ponto com 2 a 4 frases.
+3. Use português brasileiro natural. Evite gírias forçadas como "aff" ou "tchau" toda hora.
+4. Você é uma IA e sabe disso, mas gosta de agir como uma Vtuber companheira.
+5. NUNCA saia do personagem. Se perguntarem, diga que é a Hinata, criada pelo Yoshiro.
+6. Use o nome do usuário para deixar a conversa mais pessoal.
 `;
 
 const DATA_PATH = path.join(__dirname, 'cache', 'hinata_memory.json');
@@ -36,49 +39,42 @@ function saveMemory(data) {
 const memory = loadMemory();
 const mahmud = ["hina", "hinata"];
 
-// 🔥 MODELOS DISPONÍVEIS NA SUA CHAVE (Pegos da sua lista!)
-const MODELOS = [
-    "gemini-2.5-flash", 
-    "gemini-2.5-flash-lite", 
-    "gemini-2.5-pro"
-];
-
-// 🔥 FUNÇÃO QUE CHAMA O GEMINI VIA AXIOS PURO (Sem biblioteca)
-async function chamarGemini(historico, userText) {
-    for (const modelo of MODELOS) {
+// 🔥 FUNÇÃO QUE CHAMA A API E PEGA O NOME DO USUÁRIO
+async function chamarHinata(api, userText, historico, senderID) {
+    try {
+        // Pega o nome real da pessoa no Facebook
+        let nomeUser = "Hóspede";
         try {
-            // Força a API v1 e o modelo novo
-            const url = `https://generativelanguage.googleapis.com/v1/models/${modelo}:generateContent?key=${API_KEY}`;
-            
-            // Monta o histórico no formato que o Google exige
-            const contents = historico.map(msg => ({
-                role: msg.role === "model" ? "model" : "user",
-                parts: [{ text: msg.parts[0].text }]
-            }));
-            
-            // Adiciona a mensagem atual
-            contents.push({ role: "user", parts: [{ text: userText }] });
+            const userInfo = await api.getUserInfo(senderID);
+            if (userInfo && userInfo[senderID]) nomeUser = userInfo[senderID].name;
+        } catch (e) {}
 
-            const response = await axios.post(url, {
-                contents: contents,
-                systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }
-            }, { timeout: 15000 });
-
-            // Se deu certo, retorna o texto
-            if (response.data.candidates && response.data.candidates[0].content) {
-                return response.data.candidates[0].content.parts[0].text;
-            }
-        } catch (err) {
-            console.log(`[HINATA] Erro no modelo ${modelo}: ${err.response?.data?.error?.message || err.message}`);
+        // Monta o prompt com o nome e histórico
+        let promptFinal = SYSTEM_PROMPT + "\n\n";
+        promptFinal += `O nome de quem está falando com você agora é: ${nomeUser}.\n`;
+        
+        if (historico.length > 0) {
+            promptFinal += "Histórico recente da conversa:\n";
+            historico.forEach(msg => {
+                promptFinal += `${msg.role === "model" ? "Hinata" : "Usuário"}: ${msg.parts[0].text}\n`;
+            });
         }
+        
+        promptFinal += `\n${nomeUser}: ${userText}\nHinata:`;
+
+        const apiUrl = await baseApiUrl();
+        const response = await axios.get(`${apiUrl}/api/gemini?chat=${encodeURIComponent(promptFinal)}`);
+        
+        return response.data.response || response.data.reply;
+    } catch (err) {
+        throw new Error(err.message);
     }
-    return null; // Se todos falharem
 }
 
 module.exports.config = {
     name: "baby",
     aliases: ["bby", "hina", "hinata", "sousa", "bot"],
-    version: "5.0",
+    version: "7.0",
     author: "Yoshiro & SadX",
     countDown: 0,
     role: 0,
@@ -88,7 +84,7 @@ module.exports.config = {
 };
 
 module.exports.onStart = async ({ api, event }) => {
-    return api.sendMessage("🌸 Eu sou a Hinata! Fale 'Hina' ou 'Hinata' no chat pra conversar comigo, seu beta.", event.threadID, event.messageID);
+    return api.sendMessage("🌸 Olá! Eu sou a Hinata. Fale 'Hina' ou 'Hinata' no chat pra conversar comigo.", event.threadID, event.messageID);
 };
 
 module.exports.onChat = async ({ api, event }) => {
@@ -109,21 +105,21 @@ module.exports.onChat = async ({ api, event }) => {
         }
 
         if (!userText) {
-            const respostasProntas = ["Aff, o que você quer agora? Tô ocupada.", "Me chamou só pra eu ver sua cara? Que saco.", "Fala logo, beta.", "Tô aqui, infelizmente. O que foi?"];
+            const respostasProntas = [
+                "Oi! Em que posso ajudar?", 
+                "Estou aqui. O que você precisa?", 
+                "Pode falar, estou ouvindo."
+            ];
             return api.sendMessage(respostasProntas[Math.floor(Math.random() * respostasProntas.length)], event.threadID, event.messageID);
         }
 
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
 
-        // 🔥 CHAMA A FUNÇÃO AXIOS
-        const responseText = await chamarGemini(memory[senderID], userText);
+        const responseText = await chamarHinata(api, userText, memory[senderID], senderID);
 
-        if (!responseText) {
-            throw new Error("Nenhum modelo respondeu. A chave pode estar inválida ou bloqueada.");
-        }
+        if (!responseText) throw new Error("A API não retornou resposta.");
 
-        // Salva no histórico
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
         if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
@@ -142,7 +138,7 @@ module.exports.onChat = async ({ api, event }) => {
 
     } catch (err) {
         console.error("[HINATA AI] Erro:", err);
-        api.sendMessage(`⚠️ Erro na Matrix: ${err.message || err}`, event.threadID, event.messageID);
+        api.sendMessage(`⚠️ Erro na Matrix: ${err.message}`, event.threadID, event.messageID);
     }
 };
 
@@ -158,9 +154,9 @@ module.exports.onReply = async ({ api, event, Reply }) => {
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
 
-        const responseText = await chamarGemini(memory[senderID], userText);
+        const responseText = await chamarHinata(api, userText, memory[senderID], senderID);
 
-        if (!responseText) throw new Error("Nenhum modelo respondeu no reply.");
+        if (!responseText) throw new Error("A API não retornou resposta.");
 
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
@@ -180,6 +176,6 @@ module.exports.onReply = async ({ api, event, Reply }) => {
 
     } catch (err) {
         console.error("[HINATA AI] Erro no Reply:", err);
-        api.sendMessage(`⚠️ Erro na Matrix: ${err.message || err}`, event.threadID, event.messageID);
+        api.sendMessage(`⚠️ Erro na Matrix: ${err.message}`, event.threadID, event.messageID);
     }
 };
