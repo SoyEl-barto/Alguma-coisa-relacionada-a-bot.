@@ -2,10 +2,10 @@ const fs = require('fs-extra');
 const path = require('path');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
-// 🔥 INICIALIZA A IA (Pega a chave do secret do Github/Render)
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "SUA_CHAVE_AQUI");
+// 🔥 CHAVE DIRETA
+const genAI = new GoogleGenerativeAI("AQ.Ab8RN6ItfHj5sZ1f6RzjN9HYGWubBVI3aQLYuCxSgsW5Kacpuw");
 
-// 🔥 CONFIGURAÇÃO DA PERSONALIDADE (PROMPT DO SISTEMA)
+// 🔥 CONFIGURAÇÃO DA PERSONALIDADE
 const SYSTEM_PROMPT = `
 Você é a "Hinata", uma Vtuber virtual brasileira criada pelo desenvolvedor Yoshiro Seravelle.
 Regras de comportamento:
@@ -17,7 +17,6 @@ Regras de comportamento:
 6. Mantenha as respostas curtas (no máximo 2 ou 3 frases), a menos que o usuário peça uma explicação longa.
 `;
 
-// 🔥 BANCO DE DADOS DE MEMÓRIA (Histórico privado por usuário)
 const DATA_PATH = path.join(__dirname, 'cache', 'hinata_memory.json');
 
 function loadMemory() {
@@ -36,43 +35,33 @@ function saveMemory(data) {
 }
 
 const memory = loadMemory();
-
-// 🔥 PALAVRAS DE ATIVAÇÃO
 const mahmud = ["hina", "hinata"];
 
 module.exports.config = {
     name: "baby",
     aliases: ["bby", "hina", "hinata", "sousa", "bot"],
-    version: "3.2",
+    version: "3.4",
     author: "Yoshiro & SadX",
     countDown: 0,
     role: 0,
-    description: "Hinata Vtuber AI (Gemini 1.5 Flash)",
+    description: "Hinata Vtuber AI",
     category: "chat",
-    guide: {
-        en: "Fale 'Hina' ou 'Hinata' no grupo para conversar com ela."
-    }
+    guide: { en: "Fale 'Hina' ou 'Hinata' no grupo." }
 };
 
-// 🔥 ONSTART (Obrigatório para o GoatBot carregar o comando)
 module.exports.onStart = async ({ api, event }) => {
     return api.sendMessage("🌸 Eu sou a Hinata! Fale 'Hina' ou 'Hinata' no chat pra conversar comigo, seu beta.", event.threadID, event.messageID);
 };
 
-// 🔥 ONCHAT (Para responder sem prefixo)
 module.exports.onChat = async ({ api, event }) => {
     try {
         const message = event.body?.toLowerCase() || "";
-        
-        // 🔥 SÓ ATIVA SE A MENSAGEM COMEÇAR COM O GATILHO
         const isTriggered = mahmud.some(word => message.startsWith(word));
         if (!isTriggered) return;
 
-        // Reage com a asinha e finge que está digitando
         api.setMessageReaction("🪽", event.messageID, () => {}, true);
         api.sendTypingIndicator(event.threadID, true);
 
-        // Pega o texto que o usuário escreveu (tirando o "Hina")
         let userText = message;
         for (const prefix of mahmud) {
             if (message.startsWith(prefix)) {
@@ -81,7 +70,6 @@ module.exports.onChat = async ({ api, event }) => {
             }
         }
 
-        // Se o cara só digitou "Hina" sem mais nada
         if (!userText) {
             const respostasProntas = [
                 "Aff, o que você quer agora? Tô ocupada.",
@@ -92,30 +80,24 @@ module.exports.onChat = async ({ api, event }) => {
             return api.sendMessage(respostasProntas[Math.floor(Math.random() * respostasProntas.length)], event.threadID, event.messageID);
         }
 
-        // 🔥 PREPARA A IA COM A MEMÓRIA DO USUÁRIO
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
 
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        // Chama a API do Gemini
         const model = genAI.getGenerativeModel({ 
             model: "gemini-1.5-flash",
             systemInstruction: SYSTEM_PROMPT 
         });
 
-        const chat = model.startChat({
-            history: memory[senderID].slice(0, -1),
-        });
-
+        const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
         const result = await chat.sendMessage(userText);
         const responseText = result.response.text();
 
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
         saveMemory(memory);
 
-        // Manda pro grupo
         api.sendMessage(responseText, event.threadID, (err, info) => {
             if (!err) {
                 global.GoatBot.onReply.set(info.messageID, {
@@ -128,12 +110,12 @@ module.exports.onChat = async ({ api, event }) => {
         }, event.messageID);
 
     } catch (err) {
-        console.error("[HINATA AI] Erro:", err.message);
-        api.sendMessage("Aff, minha cabeça tá doendo. Fala comigo mais tarde.", event.threadID, event.messageID);
+        console.error("[HINATA AI] Erro:", err);
+        // Vai mostrar o erro real no chat pra gente ver
+        api.sendMessage(`⚠️ Erro na Matrix: ${err.message || err}`, event.threadID, event.messageID);
     }
 };
 
-// 🔥 ONREPLY - CONTINUA A CONVERSA SE O CARA RESPONDER A ELA DIRETAMENTE
 module.exports.onReply = async ({ api, event, Reply }) => {
     if (Reply.type !== "reply" || event.senderID !== Reply.author) return;
 
@@ -173,6 +155,7 @@ module.exports.onReply = async ({ api, event, Reply }) => {
         }, event.messageID);
 
     } catch (err) {
-        console.error("[HINATA AI] Erro no Reply:", err.message);
+        console.error("[HINATA AI] Erro no Reply:", err);
+        api.sendMessage(`⚠️ Erro na Matrix: ${err.message || err}`, event.threadID, event.messageID);
     }
 };
