@@ -5,7 +5,6 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 // 🔥 CHAVE DIRETA
 const genAI = new GoogleGenerativeAI("AQ.Ab8RN6ItfHj5sZ1f6RzjN9HYGWubBVI3aQLYuCxSgsW5Kacpuw");
 
-// 🔥 CONFIGURAÇÃO DA PERSONALIDADE
 const SYSTEM_PROMPT = `
 Você é a "Hinata", uma Vtuber virtual brasileira criada pelo desenvolvedor Yoshiro Seravelle.
 Regras de comportamento:
@@ -37,10 +36,18 @@ function saveMemory(data) {
 const memory = loadMemory();
 const mahmud = ["hina", "hinata"];
 
+// 🔥 LISTA DE MODELOS PARA TENTAR (Do mais novo ao mais antigo)
+const MODELOS = [
+    "gemini-1.5-flash",
+    "gemini-1.5-flash-latest",
+    "gemini-pro",
+    "gemini-1.0-pro"
+];
+
 module.exports.config = {
     name: "baby",
     aliases: ["bby", "hina", "hinata", "sousa", "bot"],
-    version: "3.4",
+    version: "3.6",
     author: "Yoshiro & SadX",
     countDown: 0,
     role: 0,
@@ -71,29 +78,46 @@ module.exports.onChat = async ({ api, event }) => {
         }
 
         if (!userText) {
-            const respostasProntas = [
-                "Aff, o que você quer agora? Tô ocupada.",
-                "Me chamou só pra eu ver sua cara? Que saco.",
-                "Fala logo, beta.",
-                "Tô aqui, infelizmente. O que foi?"
-            ];
+            const respostasProntas = ["Aff, o que você quer agora? Tô ocupada.", "Me chamou só pra eu ver sua cara? Que saco.", "Fala logo, beta.", "Tô aqui, infelizmente. O que foi?"];
             return api.sendMessage(respostasProntas[Math.floor(Math.random() * respostasProntas.length)], event.threadID, event.messageID);
         }
 
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
-
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        const model = genAI.getGenerativeModel({ 
-            model: "gemini-1.5-flash",
-            systemInstruction: SYSTEM_PROMPT 
-        });
+        let responseText = null;
+        let modeloUsado = "";
 
-        const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
-        const result = await chat.sendMessage(userText);
-        const responseText = result.response.text();
+        // 🔥 TENTA CADA MODELO ATÉ UM FUNCIONAR
+        for (const nomeModelo of MODELOS) {
+            try {
+                const model = genAI.getGenerativeModel({ 
+                    model: nomeModelo,
+                    systemInstruction: SYSTEM_PROMPT 
+                }, { apiVersion: 'v1' });
+
+                const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
+                const result = await chat.sendMessage(userText);
+                
+                responseText = result.response.text();
+                modeloUsado = nomeModelo;
+                break; // Se deu certo, para de tentar
+            } catch (e) {
+                console.log(`[HINATA] Modelo ${nomeModelo} falhou: ${e.message.substring(0, 50)}...`);
+                // Se o erro for de cota, já para tudo (não adianta tentar outro modelo)
+                if (e.message.includes("429")) {
+                    throw new Error("Cota excedida! Tô cansada, tenta daqui a pouco.");
+                }
+            }
+        }
+
+        if (!responseText) {
+            throw new Error("Nenhum modelo do Google respondeu. Verifique a chave ou os modelos disponíveis.");
+        }
+
+        console.log(`[HINATA] Respondeu usando o modelo: ${modeloUsado}`);
 
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
         saveMemory(memory);
@@ -111,7 +135,6 @@ module.exports.onChat = async ({ api, event }) => {
 
     } catch (err) {
         console.error("[HINATA AI] Erro:", err);
-        // Vai mostrar o erro real no chat pra gente ver
         api.sendMessage(`⚠️ Erro na Matrix: ${err.message || err}`, event.threadID, event.messageID);
     }
 };
@@ -127,18 +150,30 @@ module.exports.onReply = async ({ api, event, Reply }) => {
 
         const senderID = event.senderID;
         if (!memory[senderID]) memory[senderID] = [];
-
         memory[senderID].push({ role: "user", parts: [{ text: userText }] });
         if (memory[senderID].length > 6) memory[senderID] = memory[senderID].slice(-6);
 
-        const model = genAI.getGenerativeModel({ 
-            model: "gemini-1.5-flash",
-            systemInstruction: SYSTEM_PROMPT 
-        });
+        let responseText = null;
 
-        const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
-        const result = await chat.sendMessage(userText);
-        const responseText = result.response.text();
+        for (const nomeModelo of MODELOS) {
+            try {
+                const model = genAI.getGenerativeModel({ 
+                    model: nomeModelo,
+                    systemInstruction: SYSTEM_PROMPT 
+                }, { apiVersion: 'v1' });
+
+                const chat = model.startChat({ history: memory[senderID].slice(0, -1) });
+                const result = await chat.sendMessage(userText);
+                
+                responseText = result.response.text();
+                break; 
+            } catch (e) {
+                console.log(`[HINATA] Reply com modelo ${nomeModelo} falhou.`);
+                if (e.message.includes("429")) throw new Error("Cota excedida!");
+            }
+        }
+
+        if (!responseText) throw new Error("Nenhum modelo respondeu.");
 
         memory[senderID].push({ role: "model", parts: [{ text: responseText }] });
         saveMemory(memory);
